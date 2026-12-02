@@ -56,10 +56,17 @@ const imageAiDailyLimiter = make({ windowMs: 24 * HOUR, limit: N * 5, message: '
 // Frontend hỏi trạng thái định kỳ (polling) nên cho rộng hơn nhiều
 const taskStatusLimiter = make({ windowMs: MIN, limit: N * 6, message: 'Checking status too often. Please slow down.' });
 
+const chatDailyLimiter = make({
+  windowMs: 24 * HOUR,
+  limit: N * 10,
+  message: 'Daily chat limit reached. Please try again tomorrow.',
+});
+
 module.exports = {
   N,
   ipBackstop,
   chatLimiter,
+  chatDailyLimiter,
   voiceLimiter,
   memeLimiter,
   imageAiLimiter,

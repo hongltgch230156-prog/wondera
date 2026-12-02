@@ -224,7 +224,7 @@ app.get('/api/task-status/:taskId', rl.taskStatusLimiter, async (req, res) => {
 });
 
 //API 3: Tái tạo lại ảnh 2D từ ảnh nguồn + render 3D hiện tại
-app.post('/api/export-2d/reconstruct', rl.imageAiDailyLimiter, rl.imageAiLimiter, upload.fields([
+app.post('/api/export-2d/reconstruct', rl.imageAiLimiter, rl.imageAiDailyLimiter, upload.fields([
   { name: 'source', maxCount: 1 },
   { name: 'render', maxCount: 1 }
 ]), async (req, res) => {
@@ -279,7 +279,7 @@ app.post('/api/export-2d/reconstruct', rl.imageAiDailyLimiter, rl.imageAiLimiter
 // API 4: Xử lý Chatbot qua cổng OpenRouter của Fal.ai
 const { buildChatMessages, CHAT_LIMITS } = require('./utils/mascotChat');
 
-app.post('/api/chat', rl.chatLimiter, async (req, res) => {
+app.post('/api/chat', rl.chatLimiter, rl.chatDailyLimiter, async (req, res) => {
   console.log('[chat] language =', req.body.language);
   try {
     const built = buildChatMessages(req.body);
@@ -308,7 +308,7 @@ app.post('/api/chat', rl.chatLimiter, async (req, res) => {
 });
 
 // --- API 5: Magic Wand selection preview (SAM 3) ---
-app.post('/api/magic-wand', rl.imageAiLimiter, upload.single('source'), async (req, res) => {
+app.post('/api/magic-wand', rl.imageAiLimiter, rl.imageAiDailyLimiter, upload.single('source'), async (req, res) => {
   try {
     const x = Math.round(Number(req.body.point_x));
     const y = Math.round(Number(req.body.point_y));
@@ -571,7 +571,7 @@ Return ONLY valid JSON. Exactly this structure:
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash", 
+        model: "google/gemini-2.5-flash-lite", 
         messages: [
           { 
             role: "user", 
@@ -750,7 +750,7 @@ Return ONLY a valid JSON Array of objects in this exact format:
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: "google/gemini-2.5-flash-lite",
         messages: [{ role: "user", content: messagesContent }],
         max_tokens: 1200,
         temperature: 0.1
