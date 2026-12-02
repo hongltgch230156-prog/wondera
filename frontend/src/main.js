@@ -1911,6 +1911,11 @@ async function sendChatMessage(text, lang = "en") {
         language: lang,
       }),
     });
+    if (response.status === 429) {
+      const data = await response.json().catch(() => ({}));
+      if (chatbotMascot) chatbotMascot.setFinishTalking();
+      return data.error || "You're sending messages too fast. Please wait a moment.";
+    }
     if (!response.ok) throw new Error("Backend API Error");
     const data = await response.json();
     return data.reply; // ChatbotUI sẽ gọi onSpeakStart/onSpeakEnd đúng lúc

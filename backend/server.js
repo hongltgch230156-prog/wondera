@@ -19,6 +19,7 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const paymentWebhooks = require('./routes/paymentWebhooks');
 const credits = require('./utils/credits');
 const { COSTS } = require('./config/pricing');
+const rl = require('./middleware/rateLimit');
 
 dotenv.config();
 const gemini = new GoogleGenAI({
@@ -43,6 +44,7 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 app.use('/files', storage.filesMiddleware);
 
+app.use('/api', rl.ipBackstop);
 app.use('/api/auth', authRoutes); // đăng ký / đăng nhập / google / me (không cần token)
 app.use('/api', requireAuth);     // tất cả API còn lại BẮT BUỘC có token
 
@@ -179,7 +181,7 @@ app.post('/api/create-task', upload.fields([{ name: 'source', maxCount: 1 }, { n
 });
 
 // --- API 2: Kiểm tra trạng thái Task (Bây giờ chỉ dùng Trellis-2) ---
-app.get('/api/task-status/:taskId', async (req, res) => {
+app.get('/api/task-status/:taskId', rl.taskStatusLimiter, async (req, res) => {
   try {
     const taskId = req.params.taskId;
     // Luôn gọi Trellis-2 để check status thay vì chia nhánh
@@ -222,7 +224,7 @@ app.get('/api/task-status/:taskId', async (req, res) => {
 });
 
 //API 3: Tái tạo lại ảnh 2D từ ảnh nguồn + render 3D hiện tại
-app.post('/api/export-2d/reconstruct', upload.fields([
+app.post('/api/export-2d/reconstruct', rl.imageAiDailyLimiter, rl.imageAiLimiter, upload.fields([
   { name: 'source', maxCount: 1 },
   { name: 'render', maxCount: 1 }
 ]), async (req, res) => {
@@ -277,7 +279,7 @@ app.post('/api/export-2d/reconstruct', upload.fields([
 // API 4: Xử lý Chatbot qua cổng OpenRouter của Fal.ai
 const { buildChatMessages, CHAT_LIMITS } = require('./utils/mascotChat');
 
-app.post('/api/chat', async (req, res) => {
+app.post('/api/chat', rl.chatLimiter, async (req, res) => {
   console.log('[chat] language =', req.body.language);
   try {
     const built = buildChatMessages(req.body);
@@ -306,7 +308,7 @@ app.post('/api/chat', async (req, res) => {
 });
 
 // --- API 5: Magic Wand selection preview (SAM 3) ---
-app.post('/api/magic-wand', upload.single('source'), async (req, res) => {
+app.post('/api/magic-wand', rl.imageAiLimiter, upload.single('source'), async (req, res) => {
   try {
     const x = Math.round(Number(req.body.point_x));
     const y = Math.round(Number(req.body.point_y));
@@ -464,7 +466,7 @@ app.post('/api/magic-wand/create', async (req, res) => {
 // MEME SEARCH - GEMINI EXPRESSION ANALYSIS
 // ------------------------------------------------------------
 
-app.post("/api/meme/analyze", async (req, res) => {
+app.post("/api/meme/analyze", rl.memeLimiter, async (req, res) => {
   try {
     const {
       image,
@@ -698,7 +700,7 @@ Return ONLY valid JSON. Exactly this structure:
 // ----------------------------------------------------------
 // MEME SEARCH - RERANKING VISION MODEL (WITH MATCH RATE)
 // ----------------------------------------------------------
-app.post("/api/meme/rerank", async (req, res) => {
+app.post("/api/meme/rerank", rl.memeLimiter, async (req, res) => {
   try {
     const { userImage, candidates: rawCandidates } = req.body;
     const candidates = Array.isArray(rawCandidates) ? rawCandidates.slice(0, 24) : [];
@@ -782,7 +784,7 @@ Return ONLY a valid JSON Array of objects in this exact format:
 // ----------------------------------------------------------
 // STATIC MEME SEARCH (DÙNG BRAVE IMAGE SEARCH API)
 // ----------------------------------------------------------
-app.post("/api/meme/static-search", async (req, res) => {
+app.post("/api/meme/static-search", rl.memeLimiter, async (req, res) => {
   try {
     const { queries } = req.body;
     const apiKey = process.env.BRAVE_API_KEY;
@@ -908,7 +910,7 @@ function cleanForSpeech(text) {
 const VIETNAMESE_CHARS = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
 
 // --- API 6: Speech-to-Text (giọng nói -> chữ) ---
-app.post('/api/stt', voiceUpload.single('audio'), async (req, res) => {
+app.post('/api/stt', rl.voiceLimiter, voiceUpload.single('audio'), async (req, res) => {
   try {
     const file = req.file;
     if (!file || file.size < 2000) {
@@ -947,7 +949,7 @@ app.post('/api/stt', voiceUpload.single('audio'), async (req, res) => {
 });
 
 // --- API 7: Text-to-Speech (chữ -> giọng nói của mascot) ---
-app.post('/api/tts', async (req, res) => {
+app.post('/api/tts', rl.voiceLimiter, async (req, res) => {
   try {
     const { text, characterId, language } = req.body;
     const clean = cleanForSpeech(text);
