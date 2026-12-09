@@ -5,6 +5,7 @@ const User = require('../models/User');
 /**
  * Yêu cầu header:  Authorization: Bearer <token>
  * Hợp lệ -> gắn req.user rồi cho đi tiếp, sai/hết hạn -> 401.
+ * Những lần gọi API cần đăng nhập sẽ gửi JWT trong header; middleware xác minh token rồi mới cho xử lý tiếp
  */
 async function requireAuth(req, res, next) {
   try {

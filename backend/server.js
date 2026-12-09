@@ -55,7 +55,7 @@ app.use('/api/payments', paymentRoutes); // ví credits + thanh toán
 // Lưu file ảnh tạm vào bộ nhớ RAM (memoryStorage) để chuyển tiếp đi ngay
 const upload = multer({ storage: multer.memoryStorage() });
 
-// --- API 1: Xử lý tạo Task (Tất cả đều dùng Trellis-2, Multiple có thêm bước lót nền trắng) ---
+// --- API 1: Xử lý tạo Task (Tất cả đều dùng Trellis-2) ---
 app.post('/api/create-task', upload.fields([{ name: 'source', maxCount: 1 }, { name: 'pose', maxCount: 1 }]), async (req, res) => {
   let usageKey = null;
   try {
@@ -64,7 +64,8 @@ app.post('/api/create-task', upload.fields([{ name: 'source', maxCount: 1 }, { n
     const poseFile = req.files['pose']?.[0];
     if (!sourceFile) throw new Error("Thiếu ảnh nguồn bắt buộc");
     if (mode !== 'single' && mode !== 'multiple') throw new Error("Invalid mode");
-    // Trừ credit TRƯỚC khi gọi AI (an toàn khi nhiều request cùng lúc). Hết credit -> 402.
+    // Trừ credit TRƯỚC khi gọi AI.  Hết credit -> 402.
+    // trừ trước khi gọi AI và trừ bằng thao tác nguyên tử để người dùng bấm nhiều lần cùng lúc cũng không trừ âm được
     const paid = await credits.debit(
       req.user._id,
       mode === 'multiple' ? COSTS.multiple : COSTS.single,
@@ -169,6 +170,8 @@ app.post('/api/create-task', upload.fields([{ name: 'source', maxCount: 1 }, { n
       kind: mode === 'multiple' ? 'scene' : 'single',
       name: sourceFile.originalname,
       thumbBuffer: finalBuffer,
+      inputBuffer: sourceFile.buffer,                          // ảnh người dùng upload (trước khi AI xử lý)
+      poseBuffer: mode === 'single' ? poseFile?.buffer : undefined, // ảnh pose (chỉ Single object)
     });
 
     res.json({ code: 0, data: { task_id: request_id, credits: paid.balance } });
@@ -180,7 +183,7 @@ app.post('/api/create-task', upload.fields([{ name: 'source', maxCount: 1 }, { n
   }
 });
 
-// --- API 2: Kiểm tra trạng thái Task (Bây giờ chỉ dùng Trellis-2) ---
+// --- API 2: Kiểm tra trạng thái Task ---
 app.get('/api/task-status/:taskId', rl.taskStatusLimiter, async (req, res) => {
   try {
     const taskId = req.params.taskId;
@@ -452,6 +455,7 @@ app.post('/api/magic-wand/create', async (req, res) => {
       kind: 'magic',
       name: 'Magic Wand object',
       thumbUrl: isolatedImageUrl,
+      inputUrl: isolatedImageUrl,
     });
     res.json({ code: 0, data: { task_id: request_id, credits: paid.balance } });
   } catch (error) {

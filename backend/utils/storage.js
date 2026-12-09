@@ -18,7 +18,7 @@ const USE_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 const STORAGE_DIR = path.join(__dirname, '..', 'storage');
 if (!USE_SUPABASE) {
-  ['models', 'exports', 'thumbs'].forEach((d) =>
+  ['models', 'exports', 'thumbs', 'inputs'].forEach((d) =>
     fs.mkdirSync(path.join(STORAGE_DIR, d), { recursive: true })
   );
 }
@@ -97,6 +97,16 @@ async function saveThumb(buffer) {
   return saveBuffer('thumbs', '.jpg', jpg);
 }
 
+// Ảnh input / pose: giữ nguyên tỉ lệ (không cắt như thumbnail), tối đa 1280px, WebP (giữ nền trong suốt)
+async function saveInputImage(buffer) {
+  const webp = await sharp(buffer)
+    .rotate()
+    .resize(1280, 1280, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 86 })
+    .toBuffer();
+  return saveBuffer('inputs', '.webp', webp);
+}
+
 async function removeFiles(...rels) {
   const list = rels.filter(Boolean);
   if (!list.length) return;
@@ -164,7 +174,7 @@ async function fetchBuffer(url, maxBytes) {
 const publicPath = (rel) => (rel ? `/files/${rel}` : '');
 
 const localStatic = express.static(STORAGE_DIR, { index: false, dotfiles: 'deny', maxAge: '7d' });
-const SAFE_REL = /^\/(models|exports|thumbs)\/[a-zA-Z0-9_\-]+\.(glb|jpg|jpeg|png|webp)$/;
+const SAFE_REL = /^\/(models|exports|thumbs|inputs)\/[a-zA-Z0-9_\-]+\.(glb|jpg|jpeg|png|webp)$/;
 
 /** Dùng trong server.js:  app.use('/files', storage.filesMiddleware); */
 function filesMiddleware(req, res, next) {
@@ -180,6 +190,7 @@ module.exports = {
   USE_SUPABASE,
   saveBuffer,
   saveThumb,
+  saveInputImage,
   removeFiles,
   exists,
   isFalUrl,

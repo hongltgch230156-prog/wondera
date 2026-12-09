@@ -13,7 +13,7 @@ export interface Canopy {
   branches: THREE.InstancedMesh;
   model: TreeModel;
   leafCount: number;
-  /** 0 = grown tree, 1 = settled into the code. */
+  /** 0 = cây đã mọc, 1 = tán cây đã ổn định thành mã QR. */
   setMorph: (t: number, time: number) => void;
   applyPalette: (p: Palette) => void;
   dispose: () => void;
@@ -29,8 +29,8 @@ function makeToonGradient(): THREE.Texture {
 }
 
 /**
- * Builds the tree and, for every leaf, the module cell it flies down to.
- * Leaf count is derived from the code so each dark module ends up evenly packed.
+ * Dựng cây và xác định ô module đích mà từng chiếc lá sẽ bay đến.
+ * Số lá được tính từ mã QR để mỗi module tối được phủ đều.
  */
 
 export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): Canopy {
@@ -45,7 +45,7 @@ export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): C
 
   const group = new THREE.Group();
 
-  // ---- branches --------------------------------------------------------
+  // ---- cành cây --------------------------------------------------------
   const branchGeo = new THREE.CylinderGeometry(0.42, 1, 1, 8, 1);
   const branchMat = new THREE.MeshLambertMaterial();
   const branches = new THREE.InstancedMesh(branchGeo, branchMat, model.branches.length);
@@ -57,7 +57,7 @@ export function buildCanopy(qr: QrMatrix, palette: Palette, species: Species): C
   branches.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   group.add(branches);
 
-  // ---- leaves ----------------------------------------------------------
+  // ---- lá --------------------------------------------------------------
   const leafGeo = new THREE.IcosahedronGeometry(0.62, 0);
 const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
@@ -73,7 +73,7 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
   const delay = new Float32Array(leafCount);
   const spin = new Float32Array(leafCount * 3);
 
-  // Each dark module receives LEAVES_PER_MODULE leaves in a 2 x 2 x N stack.
+  // Mỗi module tối nhận LEAVES_PER_MODULE lá, xếp thành khối 2 x 2 x N.
   for (let i = 0; i < leafCount; i++) {
     const src = model.leaves[i];
     treePos[i * 3] = src.x;
@@ -93,8 +93,8 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
     qrScale[i * 3 + 1] = target.sy;
     qrScale[i * 3 + 2] = target.sz;
 
-    // A short stagger reads as the canopy unfurling; too much and the tail of
-    // stragglers makes the whole transition feel slow.
+    // Độ trễ ngắn giữa các lá tạo cảm giác tán cây bung ra; nếu kéo dài quá,
+    // những lá cuối sẽ khiến toàn bộ hiệu ứng chuyển cảnh có vẻ chậm.
     delay[i] = clamp01(0.0001 + rng() * 0.18);
   }
 
@@ -106,7 +106,7 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
     const leafPool = p.leaf.map((c) => new THREE.Color(c));
     const qrPool = p.qrLeaf.map((c) => new THREE.Color(c));
 
-    // One tone per module, shared by all its leaves, so each block is flat.
+    // Mỗi module dùng chung một tông màu cho các lá để tạo thành một khối màu phẳng.
     const rngM = makeRng(seed ^ 0x77aa33);
     const moduleTone = Array.from(
       { length: darkCells.length },
@@ -154,7 +154,7 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
       branches.setColorAt(i, b.depth <= 1 ? barkDark : bark),
     );
     if (branches.instanceColor) branches.instanceColor.needsUpdate = true;
-    paintedFor = -1; // force a colour rewrite on the next frame
+    paintedFor = -1; // buộc cập nhật lại màu ở khung hình tiếp theo
   };
 
   const mat4 = new THREE.Matrix4();
@@ -165,7 +165,7 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
   const color = new THREE.Color();
   let paintedFor = -1;
 
-  // Cached branch transforms, so retracting them each frame is just a rescale.
+  // Lưu sẵn phép biến đổi của cành để mỗi khung hình chỉ cần thay đổi tỉ lệ khi thu cành.
   const bMid = new Float32Array(model.branches.length * 3);
   const bQuat = new Float32Array(model.branches.length * 4);
   const bLen = new Float32Array(model.branches.length);
@@ -189,9 +189,8 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
   let branchesAt = -1;
 
   /**
-   * Withdraws the woody skeleton into the plot as the code resolves. It has to
-   * be gone well before the leaves land, otherwise a trunk is left standing
-   * over the finished code.
+   * Thu phần khung cành gỗ xuống mặt đất khi mã QR hiện dần.
+   * Cành cần biến mất trước khi lá vào vị trí, nếu không thân cây sẽ che mã QR hoàn chỉnh.
    */
   const setBranchRetraction = (t: number) => {
     if (branchesAt === t) return;
@@ -202,7 +201,7 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
     if (!branches.visible) return;
 
     for (let i = 0; i < model.branches.length; i++) {
-      // Shrink the whole skeleton toward the trunk base at the origin.
+      // Thu nhỏ toàn bộ khung cành về gốc thân cây tại tọa độ gốc.
       pos.set(bMid[i * 3] * k, bMid[i * 3 + 1] * k, bMid[i * 3 + 2] * k);
       quat.set(bQuat[i * 4], bQuat[i * 4 + 1], bQuat[i * 4 + 2], bQuat[i * 4 + 3]);
       scl.set(bRad[i] * k, bLen[i] * k, bRad[i] * k);
@@ -216,14 +215,14 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
   const setMorph = (t: number, time: number) => {
     const settled = t > 0.999;
     for (let i = 0; i < leafCount; i++) {
-      // Stagger: each leaf runs its own eased sub-window of the global morph.
+      // Tạo độ trễ so le: mỗi lá có khoảng chuyển động được làm mượt riêng trong hiệu ứng chung.
       const d = delay[i];
       const local = clamp01((t - d) / (1 - d));
       const e = local < 0.5 ? 4 * local ** 3 : 1 - (-2 * local + 2) ** 3 / 2;
 
-      // A gentle breeze while the canopy is up; dead still once it is a code.
+      // Tán cây đung đưa nhẹ khi còn ở dạng cây và đứng yên khi đã thành mã QR.
       const sway = (1 - e) * 0.09 * Math.sin(time * 0.9 + phase[i]);
-      // Leaves arc upward before dropping into place.
+      // Lá cong lên trước khi hạ xuống vị trí đích.
       const lift = Math.sin(e * Math.PI) * 1.15;
 
       pos.set(
@@ -239,7 +238,7 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
         ts + (qrScale[i * 3 + 2] - ts) * e,
       );
 
-      // Tumble in flight, then snap square so the modules stay crisp.
+      // Lá xoay khi bay rồi căn vuông vắn để các module QR luôn rõ nét.
       const spinAmt = Math.sin(e * Math.PI) * 1.2;
       euler.set(
         spin[i * 3] * (1 - e) + spinAmt,
@@ -265,7 +264,7 @@ const leafMat = new THREE.MeshToonMaterial({ gradientMap: makeToonGradient() });
       leaves.instanceColor.needsUpdate = true;
       paintedFor = t;
     }
-    // Once flat, the canopy must not cast anything onto the code.
+    // Khi đã phẳng thành mã, tán cây không được đổ bóng lên QR.
     leaves.castShadow = !settled;
     setBranchRetraction(t);
   };

@@ -487,7 +487,7 @@ function processFrame() {
         openPalmSince = 0;
       }
     } else {
-      // ===== Tablet / laptop: GIỮ NGUYÊN code cũ (khung ảnh 2 tay) =====
+      // ===== Tablet / laptop (khung ảnh 2 tay) =====
       if (isFraming && !autoScanTriggered) {
         if (framingSince === 0) framingSince = timestamp;
         if (timestamp - framingSince >= FRAMING_STABLE_DURATION) {

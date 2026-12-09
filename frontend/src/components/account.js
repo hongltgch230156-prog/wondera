@@ -23,6 +23,7 @@
 
 import { readProgress, syncProgress } from "./gameProgress.js";
 import { fetchWallet, onWalletChange, openBuyCredits, getWallet } from "./billing.js";
+import { loadSamples, composeHighlight } from "./samples.js";
 
 const DEMO = typeof location !== "undefined" && new URLSearchParams(location.search).has("accountDemo");
 
@@ -127,12 +128,18 @@ const safeFileName = (name) =>
 /*  Xem model 3D (three.js nạp lười – chỉ tải khi bấm xem)             */
 /* ------------------------------------------------------------------ */
 async function mountModelViewer(host, url) {
-  const [THREE, { GLTFLoader }, { OrbitControls }, { RoomEnvironment }] = await Promise.all([
+  const [THREE, { GLTFLoader }, { OrbitControls }, { RoomEnvironment }, { DRACOLoader }, { MeshoptDecoder }] = await Promise.all([
     import("three"),
     import("three/examples/jsm/loaders/GLTFLoader.js"),
     import("three/examples/jsm/controls/OrbitControls.js"),
     import("three/examples/jsm/environments/RoomEnvironment.js"),
+    import("three/examples/jsm/loaders/DRACOLoader.js"),
+    import("three/examples/jsm/libs/meshopt_decoder.module.js"),
   ]);
+  // Đọc được cả .glb nén (Draco / Meshopt) – dùng cho model mẫu đã tối ưu dung lượng. File thường vẫn đọc như cũ.
+  const draco = new DRACOLoader().setDecoderPath(`${(import.meta.env && import.meta.env.BASE_URL) || "/"}draco/gltf/`);
+  const gltfLoader = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
+ 
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -183,10 +190,12 @@ async function mountModelViewer(host, url) {
     pmrem.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
+    draco.dispose();
+
   };
 
   try {
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const gltf = await gltfLoader.loadAsync(url);
     if (disposed) return dispose;
     const obj = gltf.scene;
     // đưa model về giữa, co về cỡ chuẩn rồi đặt camera vừa khung
@@ -278,6 +287,7 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
           <button class="account-tab" role="tab" data-tab="models" type="button">${IC.cube}<span>My 3D Models</span></button>
           <button class="account-tab" role="tab" data-tab="exports" type="button">${IC.image}<span>My 2D Exports</span></button>
         </div>
+        <div class="account-samples" hidden></div>
         <div class="account-grid" role="tabpanel"></div>
         <div class="account-game"></div>
         <div class="account-credits"></div>
@@ -292,8 +302,13 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
           <button class="account-pill" type="button" data-act="download">${IC.download}<span>Download</span></button>
           <button class="account-close account-viewer-close" type="button" aria-label="Close preview">${IC.close}</button>
         </header>
-        <div class="account-viewer-stage"></div>
+        <div class="account-viewer-body">
+          <div class="account-viewer-stage"></div>
+          <aside class="account-refs" aria-label="Images used to create this model" hidden></aside>
+        </div>
+        <div class="account-viewer-body">
         <figcaption class="account-viewer-hint"></figcaption>
+        <div class="account-lightbox" hidden><img alt="" /></div>
       </figure>
     </div>`;
   document.body.appendChild(root);
@@ -302,6 +317,7 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
   const elProfile = $(".account-profile");
   const elStats = $(".account-stats");
   const elGrid = $(".account-grid");
+  const elSamples = $(".account-samples");
   const elToast = $(".account-toast");
   const elGame = $(".account-game");
   const elCredits = $(".account-credits");
@@ -309,6 +325,9 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
   const viewerStage = $(".account-viewer-stage");
   const viewerTitle = $(".account-viewer-title");
   const viewerHint = $(".account-viewer-hint");
+  const viewerBox = $(".account-viewer-box");
+  const viewerRefs = $(".account-refs");
+  const lightbox = $(".account-lightbox");
   const tabs = [...root.querySelectorAll(".account-tab")];
 
   /* ---------- gọi API ---------- */
@@ -417,7 +436,39 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
       t.classList.toggle("is-active", on);
       t.setAttribute("aria-selected", String(on));
     });
+    renderSamples();
   }
+
+  /* ---------- model 3D mẫu (public/samples) ---------- */
+  const KIND_LABEL = { single: "Single object", scene: "Scene", magic: "Magic Wand" };
+  let samples = null;                       // null = chưa tải, [] = không có mẫu
+
+  function renderSamples() {
+    if (state.tab !== "models" || !samples || !samples.length) { elSamples.hidden = true; return; }
+    elSamples.innerHTML = `
+      <div class="account-samples-head">
+        <h3>${IC.cube}<span>Sample models</span></h3>
+        <span class="account-samples-tag">Ready to view · no waiting</span>
+      </div>
+      <div class="account-samples-row">${samples.map((s) => `
+        <button class="account-sample" type="button" data-sample="${esc(s.id)}" title="${esc(s.name)}">
+          <span class="account-sample-thumb">
+            <img src="${esc(s.thumbnail)}" alt="" loading="lazy" decoding="async">
+            <em>${esc(KIND_LABEL[s.kind] || "3D")}</em>
+          </span>
+          <span class="account-sample-name">${esc(s.name)}</span>
+        </button>`).join("")}
+      </div>`;
+    elSamples.hidden = false;
+  }
+
+  // ảnh thumbnail hỏng -> thẻ vẫn bấm được (ẩn riêng ảnh), mô hình mới là thứ quan trọng
+  elSamples.addEventListener("error", (e) => { if (e.target.tagName === "IMG") e.target.style.visibility = "hidden"; }, true);
+  elSamples.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-sample]");
+    const item = card && samples?.find((s) => s.id === card.dataset.sample);
+    if (item) openViewer("models", item);
+  });
 
   function renderGrid() {
     const list = state.lists[state.tab];
@@ -677,9 +728,78 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
     if (disposeViewer) { disposeViewer(); disposeViewer = null; }
     viewer.hidden = true;
     viewerStage.replaceChildren();
+    clearRefs();
+    closeLightbox();
     viewerItem = null;
   }
   let viewerItem = null;
+
+  /* ---------- ảnh input / pose đã dùng để tạo model ---------- */
+  function clearRefs() {
+    viewerRefs.hidden = true;
+    viewerRefs.replaceChildren();
+    viewerBox.classList.remove("has-refs");
+  }
+
+  function closeLightbox() {
+    lightbox.hidden = true;
+    lightbox.firstElementChild.removeAttribute("src");
+  }
+
+  // Single object: ảnh input + ảnh pose. Scene / Magic Wand: chỉ ảnh input.
+  // Model tạo trước khi có tính năng này chưa lưu ảnh input -> dùng tạm thumbnail (lưu sẵn trên Supabase).
+  function renderRefs(item) {
+    clearRefs();
+    const refs = [];
+    const input = asset(item.input);
+    const legacy = !input ? asset(item.thumbnail) : "";
+    const cutout = asset(item.highlight);
+    if (input && cutout) refs.push({ label: "Selected item", url: input, highlight: cutout });   // Magic Wand: tô sáng vật thể đã chọn
+    else if (input) refs.push({ label: "Input image", url: input });
+    else if (legacy) refs.push({ label: "Preview image", url: legacy, note: "Created before input images were saved" });
+    const pose = asset(item.pose);
+    if (pose) refs.push({ label: "Pose reference", url: pose });
+    if (!refs.length) return;
+    viewerRefs.innerHTML = `
+      <div class="account-refs-head">${IC.image}<span>Created from</span></div>
+      <div class="account-refs-list">${refs.map((r) => `
+        <button class="account-ref" type="button" data-url="${esc(r.url)}" data-label="${esc(r.label)}" ${r.note ? `title="${esc(r.note)}"` : ""}>
+          <span class="account-ref-frame"><img src="${esc(r.url)}" alt="${esc(r.label)}" loading="lazy" decoding="async" /></span>
+          <span class="account-ref-label">${esc(r.label)}</span>
+        </button>`).join("")}
+      </div>`;
+    viewerRefs.hidden = false;
+    viewerBox.classList.add("has-refs");
+    // ảnh gốc + vật thể đã chọn sáng lên (ghép bằng canvas); lỗi thì giữ nguyên ảnh gốc
+    refs.filter((r) => r.highlight).forEach((r) => {
+      const card = [...viewerRefs.querySelectorAll(".account-ref")].find((c) => c.dataset.url === r.url);
+      if (!card) return;
+      card.classList.add("is-highlight");
+      composeHighlight(r.url, r.highlight).then((dataUrl) => {
+        if (viewerItem?.item !== item || !card.isConnected) return;
+        card.dataset.url = dataUrl;
+        card.querySelector("img").src = dataUrl;
+      }).catch(() => {});
+    });
+  }
+
+  // ảnh lỗi (đã bị xóa trên Supabase…) -> bỏ thẻ đó; hết thẻ thì ẩn cả khung
+  viewerRefs.addEventListener("error", (e) => {
+    const card = e.target.closest?.(".account-ref");
+    if (!card) return;
+    card.remove();
+    if (!viewerRefs.querySelector(".account-ref")) clearRefs();
+  }, true);
+
+  viewerRefs.addEventListener("click", (e) => {
+    const card = e.target.closest(".account-ref");
+    if (!card) return;
+    const img = lightbox.firstElementChild;
+    img.src = card.dataset.url;
+    img.alt = card.dataset.label || "";
+    lightbox.hidden = false;
+  });
+  lightbox.addEventListener("click", closeLightbox);
 
   async function openViewer(type, item) {
     const url = asset(item.url);
@@ -689,7 +809,10 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
     viewerTitle.textContent = item.name || "Untitled";
     viewerHint.textContent = "";
     viewerStage.innerHTML = `<div class="account-viewer-msg">Loading…</div>`;
+    clearRefs();
+    closeLightbox();
     viewer.hidden = false;
+    if (type === "models") renderRefs(item);
     if (type === "exports") {
       const img = new Image();
       img.alt = item.name || "";
@@ -812,6 +935,7 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
     root.classList.add("is-open");
     btn.setAttribute("aria-expanded", "true");
     renderAll();
+    if (samples === null) loadSamples().then((list) => { samples = list; renderSamples(); });
     $(".account-close").focus({ preventScroll: true });
     // lần đầu / lần trước lỗi: tải có skeleton; các lần sau: làm mới ngầm để thấy model mới vừa tạo
     const firstLoad = state.lists.models === null || state.lists.exports === null || state.failed;
@@ -848,6 +972,7 @@ export function mountAccountButton({ user, apiBase = "", getToken = () => null, 
   root.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       e.stopPropagation();
+      if (!lightbox.hidden) { closeLightbox(); return; }
       if (!viewer.hidden) { closeViewer(); return; }
       if (state.editingProfile) { state.editingProfile = false; renderProfile(); }
       else close();

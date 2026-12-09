@@ -13,7 +13,7 @@ const CHAT_LIMITS = {
 };
 
 /* =====================================================================
-   CÁC CHỖ BẠN CẦN KIỂM TRA CHO ĐÚNG VỚI WEB CỦA BẠN
+   CÁC CHỖ CẦN KIỂM TRA CHO OK VỚI WONDERA
    ===================================================================== */
 
 // Số credit tặng khi đăng ký và chi phí mỗi lần tạo model 3D (đổi ở đây khi web đổi).

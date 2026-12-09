@@ -46,7 +46,7 @@ const ipBackstop = rateLimit({
   message: { error: 'Too many requests from this network. Please slow down.', code: 'RATE_LIMITED' },
 });
 
-// ----- Hạn mức theo tài khoản (N = 20 khi chạy thật) -----
+// ----- Hạn mức theo tài khoản (N = 20) -----
 const chatLimiter = make({ windowMs: MIN, limit: N, message: 'You are sending messages too fast. Please wait a moment.' });
 const voiceLimiter = make({ windowMs: MIN, limit: N, message: 'Too many voice requests. Please wait a moment.' }); // dùng chung cho /stt và /tts
 const memeLimiter = make({ windowMs: 10 * MIN, limit: N, message: 'Too many meme searches. Please try again in a few minutes.' });

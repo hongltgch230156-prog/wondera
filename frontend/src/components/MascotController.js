@@ -22,9 +22,9 @@ export class MascotController {
     this.actionTimer = null;
     
     // Tọa độ ngắm chừng
-    this.startPos = { x: 9.5, y: 0 , z: -1.5 }; // Nấp sau tường (bên phải)
-    this.peekPos  = { x: 9.5, y: 0, z: -1.5 }; // Ngó đầu ra khỏi tường
-    this.finalPos = { x: 9.5, y: 0, z: -1.5}; // Vị trí chốt ở góc dưới bên phải
+    this.startPos = { x: 9.5, y: 0 , z: -1.5 };
+    this.peekPos  = { x: 9.5, y: 0, z: -1.5 }; 
+    this.finalPos = { x: 9.5, y: 0, z: -1.5}; 
   }
 
   clearTimers() {

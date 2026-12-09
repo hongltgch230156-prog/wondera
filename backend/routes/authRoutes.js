@@ -70,7 +70,7 @@ router.post('/register', limiter, async (req, res) => {
 
     const user = await User.create({
       email,
-      password: await bcrypt.hash(password, 12),
+      password: await bcrypt.hash(password, 12), // băm mật khẩu trước khi lưu vào DB bằng bcrypt
       name: email.split('@')[0],
     });
 
@@ -99,7 +99,7 @@ router.post('/login', limiter, async (req, res) => {
       return res.status(401).json({ error: 'Email or password is incorrect.' });
     }
 
-    res.json({ token: signToken(user), user: publicUser(user) });
+    res.json({ token: signToken(user), user: publicUser(user) }); // backend cấp token JWT khi đăng nhập thành công cho frontend lưu vào localStorage để dùng cho các API cần xác thực
   } catch (err) {
     console.error('[auth/login]', err);
     res.status(500).json({ error: 'Server error, please try again later.' });
@@ -109,6 +109,7 @@ router.post('/login', limiter, async (req, res) => {
 /* ----------------------------- Google ----------------------------- */
 // Frontend gửi access_token (lấy từ popup Google). Backend kiểm tra token đó
 // đúng là cấp cho app của mình, rồi lấy email/tên/ảnh từ Google.
+// Nếu email chưa có trong DB thì tạo user mới, nếu đã có thì gắn googleId vào user đó.
 router.post('/google', limiter, async (req, res) => {
   try {
     const accessToken = String(req.body.accessToken || '');

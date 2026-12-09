@@ -16,6 +16,9 @@ const creationSchema = new mongoose.Schema(
     // đường dẫn tương đối trong backend/storage, ví dụ "models/ab12....glb"
     file: { type: String, default: '' },
     thumb: { type: String, default: '' },
+    // ảnh input người dùng đã dùng để tạo model (Supabase "inputs/..."), và ảnh pose (chỉ chế độ single + pose)
+    input: { type: String, default: '' },
+    pose: { type: String, default: '' },
     // link gốc trên fal CDN: dùng tạm khi file chưa tải về xong (fal chỉ giữ file tối thiểu 7 ngày)
     remoteUrl: { type: String, default: '' },
   },

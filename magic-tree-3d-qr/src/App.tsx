@@ -1,3 +1,10 @@
+//Frontend nhận đường dẫn, 
+// buildQr biến nó thành ma trận QR, 
+// buildPlot dựng ma trận thành các ô 3D, 
+// còn buildCanopy tạo cây và hiệu ứng chuyển đổi. 
+// Phần mã hóa QR dùng thư viện; 
+// phần Wondera tự xử lý là cách biểu diễn và tạo trải nghiệm 3D
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MagicTreeScene, type ViewMode } from './scene';
 import MemePage from './MemePage';
@@ -31,11 +38,8 @@ const MEME_KEYWORDS = [
   'funny meme',
   'cat meme',
   'dog meme',
-  'wtf meme',
   'dank meme',
   'reaction meme',
-  'trứng bắc thảo meme',
-  've tró',
 ];
 
 const MAX_OFFSET = 50;

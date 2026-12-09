@@ -38,14 +38,20 @@ const handleThumbUpload = (req, res, next) =>
 // nên đăng ký route riêng cho từng loại.
 const SEGMENTS = { models: 'model', exports: 'export' };
 
-const toJson = (c) => ({
-  id: c._id,
-  name: c.name || 'Untitled',
-  kind: c.kind,
-  thumbnail: storage.publicPath(c.thumb),
-  url: c.file ? storage.publicPath(c.file) : c.remoteUrl || '',
-  createdAt: c.createdAt,
-});
+const toJson = (c) => {
+  const json = {
+    id: c._id,
+    name: c.name || 'Untitled',
+    kind: c.kind,
+    thumbnail: storage.publicPath(c.thumb),
+    url: c.file ? storage.publicPath(c.file) : c.remoteUrl || '',
+    createdAt: c.createdAt,
+  };
+  // ảnh input / pose của model 3D (chỉ thêm khi có -> bản ghi cũ giữ nguyên dạng JSON cũ)
+  if (c.input) json.input = storage.publicPath(c.input);
+  if (c.pose) json.pose = storage.publicPath(c.pose);
+  return json;
+};
 
 const serverError = (res, tag, err) => {
   console.error(`[account/${tag}]`, err);
@@ -65,7 +71,7 @@ for (const [segment, type] of Object.entries(SEGMENTS)) {
           createdAt: { $lt: new Date(Date.now() - STALE_PENDING_MS) },
         });
         for (const s of stale) {
-          await storage.removeFiles(s.thumb);
+          await storage.removeFiles(s.thumb, s.input, s.pose);
           await s.deleteOne();
         }
         try { await healPendingTasks(req.user._id); } catch (e) { console.warn('[account/heal]', e.message); }
@@ -132,7 +138,7 @@ for (const [segment, type] of Object.entries(SEGMENTS)) {
       if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Item not found.' });
       const doc = await Creation.findOne({ _id: req.params.id, user: req.user._id, type });
       if (!doc) return res.status(404).json({ error: 'Item not found.' });
-      await storage.removeFiles(doc.file, doc.thumb);
+      await storage.removeFiles(doc.file, doc.thumb, doc.input, doc.pose);
       await doc.deleteOne();
       res.status(204).end();
     } catch (err) {

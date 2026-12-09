@@ -1442,6 +1442,8 @@ const smokeMaterial = new THREE.ShaderMaterial({
 
 const smoke = new THREE.Mesh(smokeGeometry, smokeMaterial);
 
+const SMOKE_OFFSET = new THREE.Vector3(0, 0, 0.05);
+
 smoke.position.y = 1.83;
 
 scene.add(smoke);
@@ -1469,6 +1471,7 @@ let fish;
 let mascotMixer;
 let previousTime = 0;
 let coffeePosition;
+let coffeeObject;
 let hourHand;
 let minuteHand;
 let chairTop;
@@ -1656,6 +1659,7 @@ loader.load("/models/Room.glb", (glb) => {
 
       if (child.name.includes("Coffee")) {
         coffeePosition = child.position.clone();
+        coffeeObject = child;
       }
 
       if (
@@ -1869,11 +1873,14 @@ loader.load("/models/Room.glb", (glb) => {
     }
   });
 
-  if (coffeePosition) {
+    if (coffeeObject) {
+    glb.scene.updateMatrixWorld(true);
+    const coffeeWorldPosition = new THREE.Vector3();
+    coffeeObject.getWorldPosition(coffeeWorldPosition);
     smoke.position.set(
-      coffeePosition.x -2.9,
-      coffeePosition.y ,
-      coffeePosition.z + 0.05
+      coffeeWorldPosition.x + SMOKE_OFFSET.x,
+      coffeeWorldPosition.y + SMOKE_OFFSET.y,
+      coffeeWorldPosition.z + SMOKE_OFFSET.z
     );
   }
   scene.add(glb.scene);

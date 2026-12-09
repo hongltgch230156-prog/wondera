@@ -44,7 +44,7 @@ async function uploadGlb(doc, glbUrl) {
 }
 
 /** Không bao giờ ném lỗi: việc lưu lịch sử không được làm hỏng việc tạo model. */
-async function trackModelTask(userId, taskId, { kind, name, thumbBuffer, thumbUrl }) {
+async function trackModelTask(userId, taskId, { kind, name, thumbBuffer, thumbUrl, inputBuffer, inputUrl, poseBuffer }) {
   try {
     let thumb = '';
     try {
@@ -56,6 +56,19 @@ async function trackModelTask(userId, taskId, { kind, name, thumbBuffer, thumbUr
     } catch (e) {
       console.warn('[Account] Không tạo được thumbnail:', e.stack || e.message);
     }
+    // Ảnh input (+ pose) để trang Account hiển thị lại. Lỗi ở đây không được làm hỏng việc tạo model.
+    let input = '';
+    let pose = '';
+    try {
+      if (inputBuffer) {
+        input = await storage.saveInputImage(inputBuffer);
+      } else if (inputUrl && storage.isFalUrl(inputUrl)) {
+        input = await storage.saveInputImage(await storage.fetchBuffer(inputUrl, MAX_THUMB_SOURCE_BYTES));
+      }
+      if (poseBuffer) pose = await storage.saveInputImage(poseBuffer);
+    } catch (e) {
+      console.warn('[Account] Không lưu được ảnh input/pose:', e.stack || e.message);
+    }
     await Creation.create({
       user: userId,
       type: 'model',
@@ -64,6 +77,8 @@ async function trackModelTask(userId, taskId, { kind, name, thumbBuffer, thumbUr
       status: 'pending',
       taskId,
       thumb,
+      input,
+      pose,
     });
   } catch (e) {
     if (e.code !== 11000) console.error('[Account] trackModelTask:', e.message);
@@ -71,6 +86,7 @@ async function trackModelTask(userId, taskId, { kind, name, thumbBuffer, thumbUr
 }
 
 /** Gọi mỗi lần client hỏi trạng thái. Chỉ lần đầu tiên (pending -> ready) mới tải file về. */
+// backend tải file 3D từ fal về lưu vào Supabase và ghi vào tài khoản người dùng, để họ xem lại trong trang Account
 async function finalizeModelTask(userId, taskId, glbUrl) {
   try {
     const doc = await Creation.findOneAndUpdate(

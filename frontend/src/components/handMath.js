@@ -1,7 +1,7 @@
 // frontend/src/components/handMath.js
 // Bộ lọc làm mượt vị trí tay cho Snap & Solve.
 //
-// "One Euro Filter" (Casiez et al., 2012): khi tay đứng yên thì lọc mạnh (hết rung),
+// One Euro Filter: khi tay đứng yên thì lọc mạnh (hết rung),
 // khi tay di chuyển nhanh thì lọc nhẹ (bám sát, ít trễ). Tốt hơn nhiều so với lerp hệ số cố định.
 // Thêm "dự đoán" (predict): đẩy vị trí tới trước một chút theo vận tốc để bù độ trễ của camera + model.
 //

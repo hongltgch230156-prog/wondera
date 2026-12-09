@@ -13,15 +13,15 @@ export interface PlotMeshes {
 }
 
 /**
- * The ground plot *is* the code: every module is a tile, dark ones sit slightly
- * proud so the pattern reads even before the canopy settles into it.
+ * Mặt đất chính là mã QR: mỗi module là một ô, các ô tối nhô cao hơn một chút
+ * để vẫn nhìn rõ hoa văn trước khi tán cây chuyển thành mã.
  */
 export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
   const group = new THREE.Group();
   const plotUnits = qr.plot * CELL;
   const rimUnits = plotUnits + HEDGE_RING * 2 * CELL;
 
-  // ---- base slab -------------------------------------------------------
+  // ---- tấm đế ----------------------------------------------------------
   const slabGeo = new THREE.BoxGeometry(rimUnits, 0.9, rimUnits);
   const slabMat = new THREE.MeshLambertMaterial({ color: palette.slab });
   const slab = new THREE.Mesh(slabGeo, slabMat);
@@ -29,10 +29,10 @@ export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
   slab.receiveShadow = true;
   group.add(slab);
 
-  // ---- module tiles ----------------------------------------------------
+  // ---- các ô module ----------------------------------------------------
   const tileGeo = new THREE.BoxGeometry(CELL, 0.3, CELL);
-  // Colour comes from instanceColor alone; setting vertexColors would define
-  // USE_COLOR and multiply by a missing per-vertex attribute (i.e. black).
+  // Màu chỉ lấy từ instanceColor; bật vertexColors sẽ định nghĩa USE_COLOR
+  // và nhân với thuộc tính màu theo đỉnh không tồn tại (kết quả là màu đen).
   const tileMat = new THREE.MeshLambertMaterial();
   const total = qr.plot * qr.plot;
   const tiles = new THREE.InstancedMesh(tileGeo, tileMat, total);
@@ -52,7 +52,7 @@ export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
       darkFlags[i] = dark;
 
       const { x, z } = moduleToWorld(px, py, qr.plot, CELL);
-      // Dark modules stand a little proud of the light field.
+      // Các module tối nhô cao hơn một chút so với vùng ô sáng.
       m.makeTranslation(x, dark ? -0.06 : -0.14, z);
       tiles.setMatrixAt(i, m);
       i++;
@@ -61,7 +61,7 @@ export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
   tiles.instanceMatrix.needsUpdate = true;
   group.add(tiles);
 
-  // ---- hedge rim -------------------------------------------------------
+  // ---- viền hàng rào ---------------------------------------------------
   const hedge = buildHedge(plotUnits, rimUnits, palette);
   group.add(hedge);
 
@@ -82,8 +82,8 @@ export function buildPlot(qr: QrMatrix, palette: Palette): PlotMeshes {
 const HEDGE_BLADES = 1800;
 
 /**
- * Grass is confined to the rim *outside* the quiet zone — the four modules of
- * clear margin a scanner needs stay genuinely clear.
+ * Cỏ chỉ mọc ở phần viền *bên ngoài* vùng yên tĩnh, để giữ trống đủ bốn module
+ * lề mà máy quét cần.
  */
 function buildHedge(plotUnits: number, rimUnits: number, palette: Palette) {
   const rng = makeRng(0x5eed1eaf);

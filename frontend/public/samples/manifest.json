@@ -1,0 +1,18 @@
+{
+  "items": [
+    { "id": "single-1", "kind": "single", "name": "Sample · Single object",
+      "model": "single-1/model.glb", "input": "single-1/input.png", "pose": "single-1/pose.png" },
+
+    { "id": "scene-1", "kind": "scene", "name": "Sample · Scene",
+      "model": "scene-1/model.glb", "input": "scene-1/input.jpg" },
+
+    { "id": "magic-1", "kind": "magic", "name": "Sample · Magic Wand",
+      "model": "magic-1/model.glb", "input": "magic-1/original.png", "cutout": "magic-1/cutout.png" },
+
+    { "id": "magic-2", "kind": "magic", "name": "Sample · Magic Wand 2",
+      "model": "magic-2/model.glb", "input": "magic-2/original.png", "cutout": "magic-2/cutout.png" },
+
+    { "id": "scene-2", "kind": "scene", "name": "Sample · Scene 2",
+      "model": "scene-2/model.glb", "input": "scene-2/input.jpg" }
+  ]
+}

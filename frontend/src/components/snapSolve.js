@@ -1110,6 +1110,7 @@ export function startPuzzleGame(imageSrc, levelId) {
         if (rotateEnabled && isGrabbing) updateTilt();
     });
 
+    // Khi đang cầm mảnh, game lấy góc cổ tay lúc bắt đầu làm góc chuẩn
     // Nghiêng cổ tay trái/phải (so với góc lúc gắp) => xoay mảnh từng nấc 90°
     function updateTilt() {
         if (rollSm === null || !grabbedPiece) return;
@@ -1153,6 +1154,8 @@ export function startPuzzleGame(imageSrc, levelId) {
     }
     rafId = requestAnimationFrame(tick);
 
+    // tìm mảnh nằm dưới con trỏ và đánh dấu mảnh đó đang được cầm. 
+    // Nếu ở level Catch & Build, nó tìm mảnh đang rơi thay vì mảnh trên bảng.
     function grab() {
         if (phase !== "play" || isGameOver) return;
 
@@ -1196,6 +1199,10 @@ export function startPuzzleGame(imageSrc, levelId) {
             grabbedPiece.style.transform = "";
         }
     }
+
+    //xác định mảnh dưới con trỏ lúc thả. Nếu đó là mảnh khác và chưa bị khóa, 
+    // game đổi chỗ hai mảnh; sau đó cập nhật tiến độ. 
+    // Nếu thả lại đúng mảnh đang cầm thì không đổi chỗ
 
     function drop() {
         if (mode === "catch") {
