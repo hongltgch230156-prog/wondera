@@ -108,15 +108,21 @@ describe('GET /api/account/models: đặc thù', () => {
     expect((await get(auth, 'models')).status).toBe(200);
     console.warn.mockRestore();
   });
-  test('dọn task pending treo quá 2 ngày (xoá bản ghi + file thumbnail)', async () => {
+  test('dọn task pending treo quá 2 ngày (xoá bản ghi + thumbnail, input và pose)', async () => {
     const { user, auth } = await makeUser();
-    const stale = await model(user, { status: 'pending', taskId: 'old', thumb: 'thumbs/stale.jpg' });
+    const stale = await model(user, {
+      status: 'pending',
+      taskId: 'old',
+      thumb: 'thumbs/stale.jpg',
+      input: 'inputs/stale.webp',
+      pose: 'inputs/stale-pose.webp',
+    });
     await Creation.collection.updateOne({ _id: stale._id }, { $set: { createdAt: new Date(Date.now() - 3 * 24 * 3600 * 1000) } });
     await model(user, { status: 'pending', taskId: 'fresh' });
     await get(auth, 'models');
     expect(await Creation.countDocuments({ taskId: 'old' })).toBe(0);
     expect(await Creation.countDocuments({ taskId: 'fresh' })).toBe(1);
-    expect(storage.removeFiles).toHaveBeenCalledWith('thumbs/stale.jpg');
+    expect(storage.removeFiles).toHaveBeenCalledWith('thumbs/stale.jpg', 'inputs/stale.webp', 'inputs/stale-pose.webp');
   });
 });
 
@@ -229,12 +235,15 @@ describe('PATCH: đặc thù', () => {
 describe.each([['models', model], ['exports', exp]])('DELETE /api/account/%s/:id', (seg, make) => {
   const del = (auth, id) => request(app).delete(`/api/account/${seg}/${id}`).set(auth);
 
-  test('xoá thành công -> 204, xoá bản ghi và cả file + thumb', async () => {
+  test('xoá thành công -> 204, xoá bản ghi và các file liên quan', async () => {
     const { user, auth } = await makeUser();
-    const d = await make(user);
+    const extraAssets = seg === 'models'
+      ? { input: 'inputs/cat.webp', pose: 'inputs/cat-pose.webp' }
+      : {};
+    const d = await make(user, extraAssets);
     expect((await del(auth, d._id)).status).toBe(204);
     expect(await Creation.findById(d._id)).toBeNull();
-    expect(storage.removeFiles).toHaveBeenCalledWith(d.file, d.thumb);
+    expect(storage.removeFiles).toHaveBeenCalledWith(d.file, d.thumb, d.input, d.pose);
   });
   test('id sai định dạng -> 404', async () => expect((await del((await makeUser()).auth, 'zzz')).status).toBe(404));
   test('không xoá được của người khác -> 404, dữ liệu còn nguyên', async () => {
